@@ -72,6 +72,7 @@ export default function Chatbox() {
           <div key={i} className={`message ${m.role}`}>
             <p>{hasRows(m.result) ? m.text.split('\n')[0] : m.text}</p>
             {m.result && <ResultTable result={m.result} />}
+            {m.result?.engine === 'claude' && <span className="engine">Understood with Claude</span>}
           </div>
         ))}
         {loading && <div className="message bot loading">Thinking…</div>}

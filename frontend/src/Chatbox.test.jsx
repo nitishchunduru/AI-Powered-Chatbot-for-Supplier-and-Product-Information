@@ -101,6 +101,26 @@ describe('Chatbox', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
   });
 
+  it('labels answers that were understood with Claude', async () => {
+    mockFetch(async () => ({ ok: true, json: async () => ({ ...productAnswer, engine: 'claude' }) }));
+    render(<App />);
+    await userEvent.type(screen.getByLabelText('Your question'), 'cheap stuff to ship parcels');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Understood with Claude')).toBeInTheDocument();
+  });
+
+  it('shows the rate-limit message from the server', async () => {
+    mockFetch(async () => ({
+      ok: false,
+      status: 429,
+      json: async () => ({ detail: 'Too many questions in a short time. Please wait a moment and try again.' }),
+    }));
+    render(<App />);
+    await userEvent.type(screen.getByLabelText('Your question'), 'suppliers');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many questions');
+  });
+
   it('lets you ask a recent question again', async () => {
     const fetchMock = mockFetch(async () => ({ ok: true, json: async () => productAnswer }));
     render(<App />);

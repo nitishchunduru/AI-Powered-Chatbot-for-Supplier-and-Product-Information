@@ -6,8 +6,10 @@ Ask plain-English questions about suppliers and products, such as *"Which suppli
 
 - **Backend:** FastAPI + SQLAlchemy. Uses SQLite by default, so it runs with no database setup; PostgreSQL works by setting one environment variable.
 - **Frontend:** React 19 + Vite.
-- **Chat engine:** a rule-based query parser that recognises suppliers, brands, categories, countries, product names, price limits and words like "cheapest", "in stock" and "best rated". It reads these values from the database, so new data is understood without code changes. No external AI service or API key is needed.
-- **Tests:** 28 backend tests (pytest) and 7 frontend tests (Vitest + Testing Library), run on every push by GitHub Actions.
+- **Chat engine, two modes:**
+  - **Rules (default):** recognises suppliers, brands, categories, countries, product names, price limits and words like "cheapest", "in stock" and "best rated". It reads these values from the database, so new data is understood without code changes. No API key needed.
+  - **Claude (optional):** set `ANTHROPIC_API_KEY` and free-form questions like *"I need something cheap to ship parcels in"* are understood too. Claude only fills in search filters, never writes SQL, and can only pick values that exist in the database. If the call fails, the rules engine answers instead.
+- **Tests:** 38 backend tests (pytest) and 9 frontend tests (Vitest + Testing Library). GitHub Actions runs them on Linux and Windows, against PostgreSQL, and builds and checks the full Docker stack on every push.
 
 All sample suppliers, brands and email addresses are fictional.
 
@@ -67,6 +69,29 @@ npm run dev
 
 Open http://localhost:3000.
 
+### Or run everything with Docker
+
+```bash
+docker compose up --build
+```
+
+This starts PostgreSQL, the API and the web app. Open http://localhost:3000.
+
+## Claude mode (optional)
+
+```bash
+pip install -r requirements-optional.txt
+export ANTHROPIC_API_KEY="your-key"          # Windows PowerShell: $env:ANTHROPIC_API_KEY="your-key"
+uvicorn app.main:app --reload
+```
+
+How it works:
+
+1. The backend sends the question to Claude together with the list of suppliers, brands, categories and countries in the database.
+2. Claude replies only by filling in a fixed `search_catalogue` form (target, filters, price limit, sort options). Values outside the allowed lists are rejected.
+3. The backend runs the same safe SQLAlchemy queries as the rules engine and returns the results.
+4. Answers produced this way are labelled "Understood with Claude" in the app. If the key is missing or the API call fails, the rules engine answers.
+
 ## Configuration
 
 | Variable | Where | Default | Purpose |
@@ -74,12 +99,15 @@ Open http://localhost:3000.
 | `DATABASE_URL` | backend | `sqlite:///./supplychat.db` | Database connection string |
 | `CORS_ORIGINS` | backend | `http://localhost:3000,http://127.0.0.1:3000` | Browser origins allowed to call the API |
 | `SEED_ON_STARTUP` | backend | `true` | Load sample data when the database is empty |
+| `RATE_LIMIT_PER_MINUTE` | backend | `30` | Chat questions allowed per client IP per minute (`0` turns it off) |
+| `ANTHROPIC_API_KEY` | backend | not set | Turns on Claude mode |
+| `ANTHROPIC_MODEL` | backend | `claude-haiku-5-5` | Claude model used in Claude mode |
 | `VITE_API_URL` | frontend (`.env.local`) | `http://127.0.0.1:8000` | Backend address |
 
 ### Using PostgreSQL
 
 ```bash
-pip install "psycopg[binary]"
+pip install -r requirements-optional.txt
 export DATABASE_URL="postgresql+psycopg://user:password@localhost:5432/supplychat"
 uvicorn app.main:app
 ```
@@ -90,7 +118,7 @@ Tables are created automatically on startup.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/chat` | Body `{"query": "..."}` (1-300 characters). Returns the answer text plus matching suppliers or products. |
+| `POST` | `/chat` | Body `{"query": "..."}` (1-300 characters). Returns the answer text, matching suppliers or products, and which engine answered. Rate limited. |
 | `GET` | `/chatbot?query=...` | Same as `POST /chat`, for simple clients. |
 | `GET` | `/suppliers` | Filters: `category`, `country`, `min_rating` |
 | `GET` | `/suppliers/{id}` | One supplier (404 if missing) |
@@ -114,13 +142,21 @@ cd backend && pytest
 cd frontend && npm test
 ```
 
+To run the backend tests against PostgreSQL, point `TEST_DATABASE_URL` at an empty database:
+
+```bash
+TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/supplychat_test pytest
+```
+
 ## Project layout
 
 ```
 backend/
   app/
     main.py      API routes
-    chat.py      question parser and answers
+    chat.py      rule-based parser and answers
+    ai.py        optional Claude parser
+    ratelimit.py per-IP limit for chat requests
     models.py    Supplier and Product tables
     schemas.py   request/response models
     seed.py      fictional sample data
@@ -134,16 +170,16 @@ frontend/
 
 ## Limitations
 
-- The parser understands English keyword-style questions; it is not a large language model, so complex or multi-part questions may not be understood.
-- There is no login or rate limiting. Add both before exposing it on the public internet.
+- Without Claude mode, the parser understands English keyword-style questions; complex or multi-part questions may not be understood.
+- There is no login. The rate limit is kept in memory per server process. Add authentication and a shared rate-limit store (such as Redis) before exposing it on the public internet.
 - Only the fictional sample dataset is included. Load your own data through SQLAlchemy or SQL.
 
 ## Roadmap
 
-- Optional LLM mode (for example Claude) that turns free-form questions into the same structured queries, with the rule-based parser as a fallback
 - CSV import for real supplier and product lists
-- Docker Compose setup with PostgreSQL
 - Conversation follow-ups ("and which of those are in stock?")
+- Comparing suppliers side by side
+- Authentication for shared deployments
 
 Ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 

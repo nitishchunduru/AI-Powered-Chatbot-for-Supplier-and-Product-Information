@@ -59,6 +59,8 @@ class ParsedQuery:
     best_rated: bool = False
     asks_for_suppliers: bool = False
     asks_for_products: bool = False
+    # Set by the Claude parser: "suppliers", "products" or "help". The rule parser leaves it empty.
+    intent_hint: str | None = None
 
 
 def _normalise(text: str) -> str:
@@ -276,10 +278,29 @@ def answer(db: Session, query: str) -> ChatResponse:
     if not query:
         return ChatResponse(intent="empty", message="Please type a question.", result_type="none")
 
-    parsed = parse(db, query)
+    from . import ai  # local import keeps the AI module optional
+
+    parsed = ai.parse_with_claude(db, query) if ai.is_enabled() else None
+    if parsed is not None:
+        response = route(db, parsed)
+        response.engine = "claude"
+        return response
+    return route(db, parse(db, query))
+
+
+def route(db: Session, parsed: ParsedQuery) -> ChatResponse:
+    """Decide what the parsed question asks for and run the matching query."""
     text = parsed.text
     has_filter = any([parsed.suppliers, parsed.brands, parsed.categories, parsed.countries,
                       parsed.product_terms, parsed.max_price is not None])
+
+    if parsed.intent_hint == "help":
+        return ChatResponse(intent="help", message=HELP_TEXT, result_type="none")
+    if parsed.intent_hint == "suppliers":
+        return _answer_suppliers(db, parsed, "find_suppliers")
+    if parsed.intent_hint == "products":
+        intent = "products_from_supplier" if parsed.suppliers else "find_products"
+        return _answer_products(db, parsed, intent)
 
     if any(_contains(text, g) for g in GREETINGS) and not has_filter:
         return ChatResponse(intent="help", message=HELP_TEXT, result_type="none")

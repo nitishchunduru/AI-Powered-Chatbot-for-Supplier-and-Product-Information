@@ -154,3 +154,13 @@ button:disabled {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+.engine {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: #6941c6;
+  background: #f4f3ff;
+  border-radius: 999px;
+  padding: 2px 8px;
+}

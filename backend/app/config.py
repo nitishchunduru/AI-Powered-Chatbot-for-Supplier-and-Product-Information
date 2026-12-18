@@ -18,3 +18,6 @@ SEED_ON_STARTUP = os.getenv("SEED_ON_STARTUP", "true").lower() in {"1", "true", 
 
 # Longest chat message the API accepts.
 MAX_QUERY_LENGTH = 300
+
+# Chat requests allowed per client IP per minute. 0 turns the limit off.
+RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))

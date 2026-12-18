@@ -4,15 +4,16 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from . import chat
-from .config import CORS_ORIGINS, MAX_QUERY_LENGTH, SEED_ON_STARTUP
+from .config import CORS_ORIGINS, MAX_QUERY_LENGTH, RATE_LIMIT_PER_MINUTE, SEED_ON_STARTUP
 from .database import Base, SessionLocal, engine, get_db
 from .models import Product, Supplier
+from .ratelimit import RateLimiter
 from .schemas import ChatRequest, ChatResponse, ProductOut, SupplierOut
 from .seed import seed_database
 
@@ -41,6 +42,19 @@ app.add_middleware(
 )
 
 DB = Annotated[Session, Depends(get_db)]
+
+rate_limiter = RateLimiter(RATE_LIMIT_PER_MINUTE)
+
+
+def limit_chat(request: Request) -> None:
+    client = request.client.host if request.client else "unknown"
+    allowed, retry_after = rate_limiter.allow(client)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many questions in a short time. Please wait a moment and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def _product_out(product: Product) -> ProductOut:
@@ -121,12 +135,12 @@ def get_product(product_id: int, db: DB):
     return _product_out(product)
 
 
-@app.post("/chat", response_model=ChatResponse)
+@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(limit_chat)])
 def chat_post(request: ChatRequest, db: DB):
     return chat.answer(db, request.query)
 
 
-@app.get("/chatbot", response_model=ChatResponse)
+@app.get("/chatbot", response_model=ChatResponse, dependencies=[Depends(limit_chat)])
 def chat_get(db: DB, query: Annotated[str, Query(min_length=1, max_length=MAX_QUERY_LENGTH)]):
     """Same as POST /chat; kept so simple clients can use a GET request."""
     return chat.answer(db, query)

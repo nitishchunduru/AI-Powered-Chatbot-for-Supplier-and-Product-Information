@@ -12,6 +12,7 @@ Follow the Quick start in the [README](README.md) to run the backend and fronten
 2. Make your change.
 3. Add or update tests:
    - New question types or parser changes: `backend/tests/test_chat.py`
+   - Claude mode: `backend/tests/test_ai.py` (uses a fake client; never call the real API in tests)
    - API changes: `backend/tests/test_api.py`
    - UI changes: `frontend/src/Chatbox.test.jsx`
 4. Run all tests: `cd backend && pytest`, then `cd frontend && npm test`.
@@ -23,7 +24,7 @@ Look for issues labelled **good first issue**. Examples of welcome changes:
 
 - Support a new question pattern, such as "products between 10 and 50 dollars"
 - Add CSV import for suppliers and products
-- Add a Docker Compose file with PostgreSQL
+- Teach the rules engine a new phrasing that Claude mode already understands
 - Improve the help message or error text
 
 ## Guidelines

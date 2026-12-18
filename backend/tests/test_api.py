@@ -68,3 +68,29 @@ def test_chat_handles_special_characters_safely(client):
     response = client.get("/chatbot", params={"query": "'; DROP TABLE suppliers; -- & ?"})
     assert response.status_code == 200
     assert len(client.get("/suppliers").json()) == 8
+
+
+def test_chat_rate_limit(client, monkeypatch):
+    from app.main import rate_limiter
+
+    monkeypatch.setattr(rate_limiter, "limit", 2)
+    assert client.post("/chat", json={"query": "hi"}).status_code == 200
+    assert client.post("/chat", json={"query": "hi"}).status_code == 200
+    blocked = client.post("/chat", json={"query": "hi"})
+    assert blocked.status_code == 429
+    assert "Too many questions" in blocked.json()["detail"]
+    assert int(blocked.headers["Retry-After"]) >= 1
+    # Catalogue endpoints are not limited.
+    assert client.get("/suppliers").status_code == 200
+
+
+def test_rate_limiter_window_expires():
+    from app.ratelimit import RateLimiter
+
+    now = [0.0]
+    limiter = RateLimiter(limit=1, window_seconds=60, clock=lambda: now[0])
+    assert limiter.allow("ip")[0] is True
+    assert limiter.allow("ip")[0] is False
+    assert limiter.allow("other-ip")[0] is True
+    now[0] = 61
+    assert limiter.allow("ip")[0] is True

@@ -40,6 +40,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     intent: str
     message: str
+    engine: Literal["rules", "claude"] = "rules"
     result_type: Literal["suppliers", "products", "none"]
     suppliers: list[SupplierOut] = []
     products: list[ProductOut] = []

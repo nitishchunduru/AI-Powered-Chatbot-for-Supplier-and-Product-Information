@@ -1,0 +1,41 @@
+# Starts PostgreSQL, the API and the web app:  docker compose up --build
+# Then open http://localhost:3000 (API docs at http://localhost:8000/docs).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: supplychat
+      POSTGRES_PASSWORD: supplychat
+      POSTGRES_DB: supplychat
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supplychat"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://supplychat:supplychat@db:5432/supplychat
+      CORS_ORIGINS: http://localhost:3000
+      # Optional: set ANTHROPIC_API_KEY in a .env file next to this one to turn on Claude mode.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
