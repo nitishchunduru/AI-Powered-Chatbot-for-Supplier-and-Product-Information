@@ -4,10 +4,12 @@ Ask plain-English questions about suppliers and products, such as *"Which suppli
 
 **Live demo: [supplier-chatbot.vercel.app](https://supplier-chatbot.vercel.app)** (fictional sample data)
 
-![Screenshot of the chatbot answering two questions](docs/screenshot.png)
+![The 3D landing page: a glass supply-network core with orbiting supplier nodes](docs/screenshot-hero.png)
+
+![The chatbot answering a question with a results table](docs/screenshot.png)
 
 - **Backend:** FastAPI + SQLAlchemy. Uses SQLite by default, so it runs with no database setup; PostgreSQL works by setting one environment variable.
-- **Frontend:** React 19 + Vite.
+- **Frontend:** React 19 + Vite, with a Three.js 3D landing scene and GSAP scroll animation. The 3D bundle loads after the page appears; phones, low-power devices and reduced-motion settings get a static layout instead.
 - **Chat engine, two modes:**
   - **Rules (default):** recognises suppliers, brands, categories, countries, product names, price limits and words like "cheapest", "in stock" and "best rated". It reads these values from the database, so new data is understood without code changes. No API key needed.
   - **Claude (optional):** set `ANTHROPIC_API_KEY` and free-form questions like *"I need something cheap to ship parcels in"* are understood too. Claude only fills in search filters, never writes SQL, and can only pick values that exist in the database. If the call fails, the rules engine answers instead.
@@ -171,7 +173,9 @@ backend/
   tests/
 frontend/
   src/
-    components/  Chatbox, ResultTable, QueryHistory, Header
+    components/  Hero, Features, Chatbox, ResultTable, QueryHistory, Header
+    three/       SupplyScene.js (3D network, particles, scroll camera)
+    fx/          capability checks, scroll motion, tactile hover effects
     api.js       backend client
 ```
 

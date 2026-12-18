@@ -35,6 +35,15 @@ afterEach(() => {
 });
 
 describe('Chatbox', () => {
+  it('keeps the page content, links and chat in the static layout', () => {
+    render(<App />);
+    expect(document.querySelector('.app')).toHaveAttribute('data-mode', 'static');
+    expect(screen.getByRole('link', { name: 'Ask the chatbot' })).toHaveAttribute('href', '#chat');
+    expect(screen.getAllByRole('link', { name: /github/i })[0]).toHaveAttribute('href', expect.stringContaining('github.com/nitishchunduru'));
+    expect(screen.getByRole('heading', { name: 'Try it now' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Your question')).toBeInTheDocument();
+  });
+
   it('renders the title and suggestions', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: /supplier & product chatbot/i })).toBeInTheDocument();
