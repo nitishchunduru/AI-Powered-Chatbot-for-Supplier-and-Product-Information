@@ -2,6 +2,8 @@
 
 Ask plain-English questions about suppliers and products, such as *"Which suppliers sell electronics?"* or *"Cheapest packaging products"*, and get answers straight from a database.
 
+**Live demo: [supplier-chatbot.vercel.app](https://supplier-chatbot.vercel.app)** (fictional sample data)
+
 ![Screenshot of the chatbot answering two questions](docs/screenshot.png)
 
 - **Backend:** FastAPI + SQLAlchemy. Uses SQLite by default, so it runs with no database setup; PostgreSQL works by setting one environment variable.

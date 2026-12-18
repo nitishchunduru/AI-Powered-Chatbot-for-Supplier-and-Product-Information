@@ -42,6 +42,7 @@ body {
 }
 
 .message {
+  flex-shrink: 0;
   padding: 10px 14px;
   border-radius: 10px;
   max-width: 100%;
