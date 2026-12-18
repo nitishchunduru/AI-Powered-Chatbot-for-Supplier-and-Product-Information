@@ -77,6 +77,10 @@ docker compose up --build
 
 This starts PostgreSQL, the API and the web app. Open http://localhost:3000.
 
+### Or deploy to Vercel
+
+Import the repository at [vercel.com/new](https://vercel.com/new). Vercel detects both parts and serves the website at `/` and the API at `/api` on one domain. Add one environment variable, `VITE_API_URL` = `/api`, and deploy. The sample data is loaded automatically; on Vercel the SQLite file lives in `/tmp`, so for real data set `DATABASE_URL` to a hosted PostgreSQL database.
+
 ## Claude mode (optional)
 
 ```bash

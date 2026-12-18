@@ -59,6 +59,17 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 
+
+
+@app.middleware("http")
+async def strip_api_prefix(request: Request, call_next):
+    """Lets the API also answer under /api/..., as when it is served next to the website on one domain."""
+    path = request.scope["path"]
+    if path == "/api" or path.startswith("/api/"):
+        request.scope["path"] = path[4:] or "/"
+    return await call_next(request)
+
+
 DB = Annotated[Session, Depends(get_db)]
 
 rate_limiter = RateLimiter(RATE_LIMIT_PER_MINUTE)

@@ -117,3 +117,9 @@ def test_access_token_required_when_configured(client, monkeypatch):
 
 def test_no_token_needed_by_default(client):
     assert client.get("/suppliers").status_code == 200
+
+
+def test_api_prefix_is_accepted(client):
+    assert client.get("/api/health").json() == {"status": "ok"}
+    answer = client.post("/api/chat", json={"query": "Who supplies monitors?"}).json()
+    assert [s["name"] for s in answer["suppliers"]] == ["Brightline Electronics"]
