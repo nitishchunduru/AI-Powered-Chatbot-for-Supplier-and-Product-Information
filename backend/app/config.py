@@ -1,0 +1,20 @@
+"""Application settings, read from environment variables."""
+
+import os
+
+# SQLite works out of the box. For PostgreSQL, set for example:
+#   DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/supplychat
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./supplychat.db")
+
+# Comma-separated list of browser origins allowed to call the API.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if origin.strip()
+]
+
+# Load the fictional sample data on startup when the database is empty.
+SEED_ON_STARTUP = os.getenv("SEED_ON_STARTUP", "true").lower() in {"1", "true", "yes"}
+
+# Longest chat message the API accepts.
+MAX_QUERY_LENGTH = 300
