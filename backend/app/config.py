@@ -4,7 +4,9 @@ import os
 
 # SQLite works out of the box. For PostgreSQL, set for example:
 #   DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/supplychat
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./supplychat.db")
+# On Vercel (VERCEL=1) only /tmp is writable, so the default SQLite file goes there.
+_DEFAULT_SQLITE = "sqlite:////tmp/supplychat.db" if os.getenv("VERCEL") else "sqlite:///./supplychat.db"
+DATABASE_URL = os.getenv("DATABASE_URL", _DEFAULT_SQLITE)
 
 # Comma-separated list of browser origins allowed to call the API.
 CORS_ORIGINS = [
