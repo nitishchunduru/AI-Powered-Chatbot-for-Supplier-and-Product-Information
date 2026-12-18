@@ -164,3 +164,13 @@ button:disabled {
   border-radius: 999px;
   padding: 2px 8px;
 }
+
+.token-form {
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.token-form label {
+  font-size: 0.9rem;
+  color: #52606d;
+}

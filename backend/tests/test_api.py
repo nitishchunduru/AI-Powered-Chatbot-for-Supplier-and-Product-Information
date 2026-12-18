@@ -94,3 +94,26 @@ def test_rate_limiter_window_expires():
     assert limiter.allow("other-ip")[0] is True
     now[0] = 61
     assert limiter.allow("ip")[0] is True
+
+
+def test_access_token_required_when_configured(client, monkeypatch):
+    monkeypatch.setattr("app.config.API_ACCESS_TOKEN", "s3cret-token")
+
+    assert client.get("/health").status_code == 200
+    for method, path, kwargs in [
+        ("get", "/suppliers", {}),
+        ("get", "/products/1", {}),
+        ("post", "/chat", {"json": {"query": "hi"}}),
+        ("get", "/chatbot", {"params": {"query": "hi"}}),
+    ]:
+        missing = getattr(client, method)(path, **kwargs)
+        assert missing.status_code == 401, path
+        assert missing.headers["WWW-Authenticate"] == "Bearer"
+        wrong = getattr(client, method)(path, headers={"Authorization": "Bearer nope"}, **kwargs)
+        assert wrong.status_code == 401, path
+        ok = getattr(client, method)(path, headers={"Authorization": "Bearer s3cret-token"}, **kwargs)
+        assert ok.status_code == 200, path
+
+
+def test_no_token_needed_by_default(client):
+    assert client.get("/suppliers").status_code == 200

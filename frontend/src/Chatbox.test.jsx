@@ -31,6 +31,7 @@ const productAnswer = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  sessionStorage.clear();
 });
 
 describe('Chatbox', () => {
@@ -119,6 +120,27 @@ describe('Chatbox', () => {
     await userEvent.type(screen.getByLabelText('Your question'), 'suppliers');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many questions');
+  });
+
+  it('asks for an access token when the server requires one, then sends it', async () => {
+    const fetchMock = mockFetch(async (_url, options) =>
+      options.headers.Authorization === 'Bearer team-token'
+        ? { ok: true, json: async () => productAnswer }
+        : { ok: false, status: 401, json: async () => ({ detail: 'An access token is required.' }) },
+    );
+    render(<App />);
+
+    await userEvent.type(screen.getByLabelText('Your question'), 'cheapest packaging');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('An access token is required.');
+
+    await userEvent.type(screen.getByLabelText('Access token'), 'team-token');
+    await userEvent.click(screen.getByRole('button', { name: 'Save token' }));
+    expect(screen.queryByLabelText('Access token')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Cheapest 1 product (packaging):')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('lets you ask a recent question again', async () => {

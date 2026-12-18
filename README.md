@@ -100,6 +100,7 @@ How it works:
 | `CORS_ORIGINS` | backend | `http://localhost:3000,http://127.0.0.1:3000` | Browser origins allowed to call the API |
 | `SEED_ON_STARTUP` | backend | `true` | Load sample data when the database is empty |
 | `RATE_LIMIT_PER_MINUTE` | backend | `30` | Chat questions allowed per client IP per minute (`0` turns it off) |
+| `API_ACCESS_TOKEN` | backend | not set | Turns on login: every endpoint except `/health` then needs `Authorization: Bearer <token>`. The web app asks for the token once per browser session. |
 | `ANTHROPIC_API_KEY` | backend | not set | Turns on Claude mode |
 | `ANTHROPIC_MODEL` | backend | `claude-haiku-5-5` | Claude model used in Claude mode |
 | `VITE_API_URL` | frontend (`.env.local`) | `http://127.0.0.1:8000` | Backend address |
@@ -171,7 +172,7 @@ frontend/
 ## Limitations
 
 - Without Claude mode, the parser understands English keyword-style questions; complex or multi-part questions may not be understood.
-- There is no login. The rate limit is kept in memory per server process. Add authentication and a shared rate-limit store (such as Redis) before exposing it on the public internet.
+- Login is a single shared access token (`API_ACCESS_TOKEN`), not per-user accounts. The rate limit is kept in memory per server process; use a shared store such as Redis when running several servers.
 - Only the fictional sample dataset is included. Load your own data through SQLAlchemy or SQL.
 
 ## Roadmap
@@ -179,7 +180,7 @@ frontend/
 - CSV import for real supplier and product lists
 - Conversation follow-ups ("and which of those are in stock?")
 - Comparing suppliers side by side
-- Authentication for shared deployments
+- Per-user accounts and roles
 
 Ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 

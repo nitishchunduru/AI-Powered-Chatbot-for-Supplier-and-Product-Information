@@ -21,3 +21,8 @@ MAX_QUERY_LENGTH = 300
 
 # Chat requests allowed per client IP per minute. 0 turns the limit off.
 RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
+
+# When set, every endpoint except /health requires the header
+#   Authorization: Bearer <API_ACCESS_TOKEN>
+# Leave it unset for a local or public demo with fictional data.
+API_ACCESS_TOKEN = os.getenv("API_ACCESS_TOKEN", "")

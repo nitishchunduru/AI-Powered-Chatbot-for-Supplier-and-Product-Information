@@ -4,12 +4,15 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import Annotated
 
+import hmac
+
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from . import chat
+from . import config
 from .config import CORS_ORIGINS, MAX_QUERY_LENGTH, RATE_LIMIT_PER_MINUTE, SEED_ON_STARTUP
 from .database import Base, SessionLocal, engine, get_db
 from .models import Product, Supplier
@@ -27,6 +30,21 @@ async def lifespan(_: FastAPI):
     yield
 
 
+def require_token(request: Request) -> None:
+    """Checks the bearer token when API_ACCESS_TOKEN is set; does nothing otherwise."""
+    expected = config.API_ACCESS_TOKEN
+    if not expected:
+        return
+    header = request.headers.get("Authorization", "")
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not hmac.compare_digest(token.encode(), expected.encode()):
+        raise HTTPException(
+            status_code=401,
+            detail="An access token is required. Ask the server owner for one.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 app = FastAPI(
     title="Supplier & Product Chatbot API",
     version="1.0.0",
@@ -38,7 +56,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 DB = Annotated[Session, Depends(get_db)]
@@ -66,7 +84,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/suppliers", response_model=list[SupplierOut])
+@app.get("/suppliers", response_model=list[SupplierOut], dependencies=[Depends(require_token)])
 def list_suppliers(
     db: DB,
     category: str | None = None,
@@ -83,7 +101,7 @@ def list_suppliers(
     return list(db.scalars(stmt))
 
 
-@app.get("/suppliers/{supplier_id}", response_model=SupplierOut)
+@app.get("/suppliers/{supplier_id}", response_model=SupplierOut, dependencies=[Depends(require_token)])
 def get_supplier(supplier_id: int, db: DB):
     supplier = db.get(Supplier, supplier_id)
     if supplier is None:
@@ -91,7 +109,7 @@ def get_supplier(supplier_id: int, db: DB):
     return supplier
 
 
-@app.get("/suppliers/{supplier_id}/products", response_model=list[ProductOut])
+@app.get("/suppliers/{supplier_id}/products", response_model=list[ProductOut], dependencies=[Depends(require_token)])
 def supplier_products(supplier_id: int, db: DB):
     if db.get(Supplier, supplier_id) is None:
         raise HTTPException(status_code=404, detail="Supplier not found")
@@ -104,7 +122,7 @@ def supplier_products(supplier_id: int, db: DB):
     return [_product_out(p) for p in db.scalars(stmt)]
 
 
-@app.get("/products", response_model=list[ProductOut])
+@app.get("/products", response_model=list[ProductOut], dependencies=[Depends(require_token)])
 def list_products(
     db: DB,
     brand: str | None = None,
@@ -127,7 +145,7 @@ def list_products(
     return [_product_out(p) for p in db.scalars(stmt)]
 
 
-@app.get("/products/{product_id}", response_model=ProductOut)
+@app.get("/products/{product_id}", response_model=ProductOut, dependencies=[Depends(require_token)])
 def get_product(product_id: int, db: DB):
     product = db.get(Product, product_id, options=[joinedload(Product.supplier)])
     if product is None:
@@ -135,12 +153,12 @@ def get_product(product_id: int, db: DB):
     return _product_out(product)
 
 
-@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(limit_chat)])
+@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(require_token), Depends(limit_chat)])
 def chat_post(request: ChatRequest, db: DB):
     return chat.answer(db, request.query)
 
 
-@app.get("/chatbot", response_model=ChatResponse, dependencies=[Depends(limit_chat)])
+@app.get("/chatbot", response_model=ChatResponse, dependencies=[Depends(require_token), Depends(limit_chat)])
 def chat_get(db: DB, query: Annotated[str, Query(min_length=1, max_length=MAX_QUERY_LENGTH)]):
     """Same as POST /chat; kept so simple clients can use a GET request."""
     return chat.answer(db, query)

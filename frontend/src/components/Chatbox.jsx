@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { askChatbot } from '../api';
+import { askChatbot, getToken, setToken } from '../api';
 import QueryHistory from './QueryHistory';
 import ResultTable from './ResultTable';
 
@@ -13,6 +13,8 @@ export default function Chatbox() {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [needsToken, setNeedsToken] = useState(false);
+  const [tokenInput, setTokenInput] = useState('');
   const controller = useRef(null);
   const endRef = useRef(null);
 
@@ -40,12 +42,26 @@ export default function Chatbox() {
       setMessages((current) => [...current, { role: 'bot', text: result.message, result }]);
     } catch (err) {
       if (err.name === 'AbortError') return;
+      if (err.status === 401) {
+        setToken('');
+        setNeedsToken(true);
+      }
       setError(err.message);
       setQuery(question);
       setMessages((current) => current.slice(0, -1));
     } finally {
       setLoading(false);
     }
+  }
+
+  function saveToken(event) {
+    event.preventDefault();
+    const token = tokenInput.trim();
+    if (!token) return;
+    setToken(token);
+    setTokenInput('');
+    setNeedsToken(false);
+    setError('');
   }
 
   function handleSubmit(event) {
@@ -83,6 +99,20 @@ export default function Chatbox() {
         <p className="error" role="alert">
           {error}
         </p>
+      )}
+
+      {needsToken && (
+        <form className="token-form" onSubmit={saveToken}>
+          <label htmlFor="token">Access token</label>
+          <input
+            id="token"
+            type="password"
+            value={tokenInput}
+            onChange={(e) => setTokenInput(e.target.value)}
+            autoComplete="off"
+          />
+          <button type="submit">Save token</button>
+        </form>
       )}
 
       <form onSubmit={handleSubmit}>
