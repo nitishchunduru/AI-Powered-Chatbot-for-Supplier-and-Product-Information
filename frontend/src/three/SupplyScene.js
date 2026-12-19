@@ -132,23 +132,54 @@ export function createSupplyScene({ canvas, hero, onFirstFrame }) {
     clearcoatRoughness: 0.05,
     envMapIntensity: 1.4,
     flatShading: true,
+    side: THREE.DoubleSide,
   });
-  const core = new THREE.Mesh(coreGeometry, coreMaterial);
-  const coreEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(coreGeometry),
-    new THREE.LineBasicMaterial({ color: VIOLET, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }),
-  );
-  core.add(coreEdges);
+  // The core is built from its 20 separate facets so it can unfold on scroll.
+  const core = new THREE.Group();
+  const edgeMaterial = new THREE.LineBasicMaterial({ color: VIOLET, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending });
+  const facets = [];
+  const corePositions = coreGeometry.toNonIndexed().attributes.position;
+  for (let f = 0; f < corePositions.count; f += 3) {
+    const a = new THREE.Vector3().fromBufferAttribute(corePositions, f);
+    const b = new THREE.Vector3().fromBufferAttribute(corePositions, f + 1);
+    const c = new THREE.Vector3().fromBufferAttribute(corePositions, f + 2);
+    const centre = a.clone().add(b).add(c).divideScalar(3);
+    const local = [a, b, c].map((v) => v.clone().sub(centre));
+    const geometry = new THREE.BufferGeometry().setFromPoints(local);
+    geometry.computeVertexNormals();
+    const facet = new THREE.Mesh(geometry, coreMaterial);
+    const outline = new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints([local[0], local[1], local[1], local[2], local[2], local[0]]),
+      edgeMaterial,
+    );
+    facet.add(outline);
+    const index = f / 3;
+    facets.push({
+      mesh: facet,
+      home: centre,
+      direction: centre.clone().normalize(),
+      distance: 0.75 + (Math.sin(index * 91.7) * 0.5 + 0.5) * 0.9,
+      axis: new THREE.Vector3(Math.sin(index * 1.7), Math.cos(index * 2.3), Math.sin(index * 3.1)).normalize(),
+      turn: (Math.sin(index * 12.3) * 0.5 + 0.5) * 2.4 + 0.6,
+    });
+    facet.position.copy(centre);
+    core.add(facet);
+  }
   const heart = new THREE.Mesh(
     new THREE.IcosahedronGeometry(0.34, 3),
-    new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.95 }),
+    new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   const sprite = glowTexture();
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: sprite, color: VIOLET, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   halo.scale.setScalar(4.2);
-  network.add(halo, heart, core);
+  // A cyan bloom that brightens as the core opens, so the inner light reads as light, not a solid ball.
+  const bloom = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: sprite, color: CYAN, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  bloom.scale.setScalar(1.6);
+  network.add(halo, bloom, heart, core);
 
   // Orbit rings
   const rings = [1.75, 2.35, 2.9].map((radius, i) => {
@@ -175,13 +206,16 @@ export function createSupplyScene({ canvas, hero, onFirstFrame }) {
     nodeMesh.setMatrixAt(i, matrix);
     nodeMesh.setColorAt(i, (i % 3 === 0 ? VIOLET : CYAN).clone().multiplyScalar(1.6));
   });
-  network.add(nodeMesh);
+  // Nodes, links and pulses live in their own group so the network can expand as the core unfolds.
+  const web = new THREE.Group();
+  network.add(web);
+  web.add(nodeMesh);
 
   const nodeGlow = new THREE.Points(
     new THREE.BufferGeometry().setFromPoints(nodePositions),
     new THREE.PointsMaterial({ map: sprite, color: CYAN, size: 0.32, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
-  network.add(nodeGlow);
+  web.add(nodeGlow);
 
   // Links: every node to the core surface, and to its two nearest neighbours.
   const segments = [];
@@ -208,7 +242,7 @@ export function createSupplyScene({ canvas, hero, onFirstFrame }) {
     linkGeometry,
     new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
-  network.add(links);
+  web.add(links);
 
   // Data pulses travelling along the links
   const pulses = Array.from({ length: PULSE_COUNT }, (_, i) => ({
@@ -223,7 +257,7 @@ export function createSupplyScene({ canvas, hero, onFirstFrame }) {
     pulseGeometry,
     new THREE.PointsMaterial({ map: sprite, color: 0xffffff, size: 0.16, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
-  network.add(pulsePoints);
+  web.add(pulsePoints);
 
   // ---- Particle field
   const particleCount = window.innerWidth > 1400 ? 2600 : 1800;
@@ -263,29 +297,29 @@ export function createSupplyScene({ canvas, hero, onFirstFrame }) {
   //  hero:     the camera flies in and orbits around the network
   //  features: it pulls back and the scene dims behind the cards
   //  chat:     it recedes further so the conversation stays the focus
-  const view = { distance: 8.4, orbit: -0.2, height: 0.4, shift: 0.22, scale: 1, particles: 1, fade: 1 };
+  const view = { distance: 8.4, orbit: -0.2, height: 0.4, shift: 0.22, scale: 1, particles: 1, fade: 1, explode: 0 };
   const heroEl = hero;
   const steps = [
     {
       trigger: heroEl,
       start: 'top top',
       end: 'bottom top',
-      from: { distance: 8.4, orbit: -0.2, height: 0.4, shift: 0.22, scale: 1, particles: 1, fade: 1 },
-      to: { distance: 5.6, orbit: 0.95, height: -0.15, shift: 0.3, scale: 1.05, particles: 1, fade: 0.8 },
+      from: { distance: 8.4, orbit: -0.2, height: 0.4, shift: 0.22, scale: 1, particles: 1, fade: 1, explode: 0 },
+      to: { distance: 6.4, orbit: 0.95, height: -0.15, shift: 0.3, scale: 1.05, particles: 1, fade: 0.85, explode: 1 },
     },
     {
       trigger: document.querySelector('#features'),
       start: 'top 65%',
       end: 'top 5%',
-      from: { distance: 5.6, orbit: 0.95, height: -0.15, shift: 0.3, scale: 1.05, particles: 1, fade: 0.8 },
-      to: { distance: 10.5, orbit: 1.9, height: 0.9, shift: 0.18, scale: 0.9, particles: 0.75, fade: 0.42 },
+      from: { distance: 6.4, orbit: 0.95, height: -0.15, shift: 0.3, scale: 1.05, particles: 1, fade: 0.85, explode: 1 },
+      to: { distance: 10.5, orbit: 1.9, height: 0.9, shift: 0.18, scale: 0.9, particles: 0.75, fade: 0.42, explode: 0.55 },
     },
     {
       trigger: document.querySelector('#chat'),
       start: 'top bottom',
       end: 'top 25%',
-      from: { distance: 10.5, orbit: 1.9, height: 0.9, shift: 0.18, scale: 0.9, particles: 0.75, fade: 0.42 },
-      to: { distance: 12.5, orbit: 2.7, height: 0.4, shift: -0.05, scale: 0.85, particles: 0.55, fade: 0.3 },
+      from: { distance: 10.5, orbit: 1.9, height: 0.9, shift: 0.18, scale: 0.9, particles: 0.75, fade: 0.42, explode: 0.55 },
+      to: { distance: 12.5, orbit: 2.7, height: 0.4, shift: -0.05, scale: 0.85, particles: 0.55, fade: 0.3, explode: 0 },
     },
   ].filter((step) => step.trigger);
   const tweens = steps.map((step) =>
@@ -389,8 +423,19 @@ export function createSupplyScene({ canvas, hero, onFirstFrame }) {
     network.rotation.y = spin.angle;
     core.rotation.x = time * 0.12;
     core.rotation.z = time * 0.08;
-    heart.scale.setScalar(1 + Math.sin(time * 2.2) * 0.08);
-    halo.material.opacity = 0.45 + Math.sin(time * 1.6) * 0.1;
+    // Unfold: each facet slides out along its normal and turns; eased so it starts gently.
+    const e = view.explode;
+    const unfold = e * e * (3 - 2 * e);
+    for (const facet of facets) {
+      facet.mesh.position.copy(facet.home).addScaledVector(facet.direction, unfold * facet.distance);
+      facet.mesh.quaternion.setFromAxisAngle(facet.axis, unfold * facet.turn + Math.sin(time * 0.6 + facet.turn) * 0.08 * unfold);
+    }
+    web.scale.setScalar(1 + unfold * 0.35);
+    heart.scale.setScalar((1 + Math.sin(time * 2.2) * 0.08) * (1 - unfold * 0.55));
+    heart.material.opacity = 0.95 - unfold * 0.8;
+    bloom.material.opacity = unfold * (0.75 + Math.sin(time * 2.2) * 0.1);
+    bloom.scale.setScalar(1.6 + unfold * 2.2);
+    halo.material.opacity = (0.45 + Math.sin(time * 1.6) * 0.1) * (1 + unfold * 0.6);
     rings.forEach((ring, i) => {
       ring.rotation.z += delta * (0.08 + i * 0.05) * (i % 2 ? -1 : 1);
     });

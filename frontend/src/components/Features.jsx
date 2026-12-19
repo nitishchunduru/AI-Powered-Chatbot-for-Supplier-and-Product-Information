@@ -1,3 +1,5 @@
+import MiniDemo from './MiniDemo';
+
 const EXAMPLES = ['Which suppliers sell electronics?', 'Cheapest packaging products', 'Office supplies under 10 dollars'];
 
 export default function Features() {
@@ -17,6 +19,7 @@ export default function Features() {
               Suppliers, brands, categories, countries, price limits, "cheapest", "in stock" and "best rated" are all
               understood, using the values in your own database.
             </p>
+            <MiniDemo />
             <ul className="chips">
               {EXAMPLES.map((example) => (
                 <li key={example}>{example}</li>
@@ -57,7 +60,7 @@ export default function Features() {
         <article className="card glass tilt reveal card-tests">
           <div className="card-inner">
             <span className="card-kicker">05 · Tested</span>
-            <p className="big-number">51</p>
+            <p className="big-number">50+</p>
             <p>tests on Linux, Windows, PostgreSQL and Docker, every push.</p>
           </div>
         </article>

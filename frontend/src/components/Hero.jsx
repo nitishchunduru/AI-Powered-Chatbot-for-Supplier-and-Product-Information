@@ -42,7 +42,7 @@ const Hero = forwardRef(function Hero(_, ref) {
         </div>
         <ul className="hero-stats" aria-label="Project facts">
           <li>
-            <strong>51</strong> automated tests
+            <strong>50+</strong> automated tests
           </li>
           <li>
             <strong>SQLite</strong> or PostgreSQL

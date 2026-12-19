@@ -5,7 +5,7 @@ export default function Header() {
     <header className="nav">
       <a className="brand" href="#top" aria-label="Supplier and Product Chatbot, back to top">
         <span className="brand-mark" aria-hidden="true" />
-        SupplyChat
+        Supplier Chatbot
       </a>
       <nav aria-label="Main">
         <a href="#features">Features</a>
